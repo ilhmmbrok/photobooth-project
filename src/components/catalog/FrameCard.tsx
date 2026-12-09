@@ -14,7 +14,6 @@ export function FrameCard({ frame }: { frame: FrameMeta }) {
           <StripCanvas
             frame={frame}
             photoUrls={DEMO_PHOTO_URLS}
-            maxSize={380}
             alt={`Contoh strip ${frame.name}`}
           />
         </div>

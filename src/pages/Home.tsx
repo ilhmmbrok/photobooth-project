@@ -69,7 +69,7 @@ export function Home() {
         <div className="wrap flex flex-col items-center py-12 text-center sm:py-16 lg:py-20">
           <div className="mx-auto max-w-2xl">
             <p className="eyebrow inline-flex items-center justify-center gap-1.5">
-              <Sparkles size={14} aria-hidden="true" />
+              <Camera size={14} aria-hidden="true" />
               Photobooth digital
             </p>
             <h1 className="mt-3 text-balance font-display text-4xl font-bold leading-[1.02] sm:text-5xl lg:text-6xl">
@@ -192,7 +192,6 @@ export function Home() {
                         <StripCanvas
                           frame={frame}
                           photoUrls={DEMO_PHOTO_URLS}
-                          maxSize={360}
                           alt={`Contoh ${frame.name}`}
                         />
                       </div>
@@ -274,7 +273,6 @@ export function Home() {
                         DEMO_PHOTO_URLS[1],
                         DEMO_PHOTO_URLS[2],
                       ]}
-                      maxSize={300}
                       alt="Contoh strip pertama"
                     />
                   </div>
@@ -286,7 +284,6 @@ export function Home() {
                         DEMO_PHOTO_URLS[4],
                         DEMO_PHOTO_URLS[5],
                       ]}
-                      maxSize={300}
                       alt="Contoh strip kedua"
                     />
                   </div>

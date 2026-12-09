@@ -1,3 +1,4 @@
+import { ChevronLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 interface PageHeaderProps {
@@ -18,7 +19,7 @@ export function PageHeader({ eyebrow, title, description, backTo, backLabel, act
             to={backTo}
             className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink"
           >
-            ← {backLabel ?? 'Kembali'}
+            <ChevronLeft /> {backLabel ?? 'Kembali'}
           </Link>
         )}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">

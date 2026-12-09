@@ -33,7 +33,7 @@ export function StripCanvas({
   frame,
   photoUrls,
   transforms,
-  maxSize = 640,
+  maxSize,
   background,
   className,
   alt,

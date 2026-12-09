@@ -73,7 +73,6 @@ export function Result() {
       frame,
       photos: images,
       transforms,
-      maxSize: 1000,
       background: '#f8f2e7',
     });
     target.width = composed.width;

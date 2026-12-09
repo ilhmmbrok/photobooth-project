@@ -157,7 +157,7 @@ export function CameraCapture({ photoCount, onDone, onUseUpload }: CameraCapture
   return (
     <div className="space-y-4">
       <div className="relative overflow-hidden rounded-[var(--radius-card)] border border-line bg-ink">
-        <div className="relative aspect-[4/3] w-full sm:aspect-[16/10]">
+        <div className="relative aspect-video w-full ">
           <video
             ref={videoRef}
             className="absolute inset-0 size-full object-cover"

@@ -511,7 +511,6 @@ export function FrameEditor() {
                   <StripCanvas
                     frame={previewFrame}
                     photoUrls={DEMO_PHOTO_URLS}
-                    maxSize={480}
                     alt={`Pratinjau ${previewFrame.name}`}
                   />
                 </div>

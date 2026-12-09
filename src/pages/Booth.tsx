@@ -1,25 +1,29 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Camera, ImagePlus, RotateCcw, ShieldCheck } from 'lucide-react';
-import { DEFAULT_TRANSFORM, type FrameMeta } from '../types';
-import { getFrameById } from '../lib/frames';
-import { useBooth } from '../context/boothStore';
-import { PageHeader } from '../components/layout/PageHeader';
-import { CameraCapture } from '../components/booth/CameraCapture';
-import { UploadCapture } from '../components/booth/UploadCapture';
-import { StripCanvas } from '../components/StripCanvas';
+import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { Camera, ImagePlus, RotateCcw, ShieldCheck } from "lucide-react";
+import { DEFAULT_TRANSFORM, type FrameMeta } from "../types";
+import { getFrameById } from "../lib/frames";
+import { useBooth } from "../context/boothStore";
+import { PageHeader } from "../components/layout/PageHeader";
+import { CameraCapture } from "../components/booth/CameraCapture";
+import { UploadCapture } from "../components/booth/UploadCapture";
+import { StripCanvas } from "../components/StripCanvas";
 
 export function Booth() {
-  const { id = '' } = useParams();
+  const { id = "" } = useParams();
   const navigate = useNavigate();
   const { setPending } = useBooth();
 
-  const [state, setState] = useState<{ id: string; frame: FrameMeta | null; loading: boolean }>({
-    id: '',
+  const [state, setState] = useState<{
+    id: string;
+    frame: FrameMeta | null;
+    loading: boolean;
+  }>({
+    id: "",
     frame: null,
     loading: true,
   });
-  const [mode, setMode] = useState<'camera' | 'upload'>('camera');
+  const [mode, setMode] = useState<"camera" | "upload">("camera");
   const [captured, setCaptured] = useState<string[] | null>(null);
 
   useEffect(() => {
@@ -41,7 +45,10 @@ export function Booth() {
 
   const normalizedPhotos = useMemo(() => {
     if (!frame || !captured || captured.length === 0) return [];
-    return Array.from({ length: frame.photoCount }, (_, index) => captured[index % captured.length]);
+    return Array.from(
+      { length: frame.photoCount },
+      (_, index) => captured[index % captured.length],
+    );
   }, [frame, captured]);
 
   const proceed = () => {
@@ -50,8 +57,19 @@ export function Booth() {
       frame.slots.map((slot) => [slot.id, { ...DEFAULT_TRANSFORM }]),
     );
     setPending({ frame, photos: normalizedPhotos, transforms });
-    navigate('/result');
+    navigate("/result");
   };
+
+  const privacyNote = (
+    <p className="flex items-start gap-2 rounded-xl bg-surface/70 px-4 py-3 text-xs text-muted">
+      <ShieldCheck
+        size={16}
+        aria-hidden="true"
+        className="mt-0.5 shrink-0 text-moss"
+      />
+      Foto hanya ada di perangkatmu. Tidak ada yang diunggah ke server.
+    </p>
+  );
 
   if (loading) {
     return (
@@ -68,7 +86,9 @@ export function Booth() {
     return (
       <div className="wrap py-20">
         <div className="card mx-auto max-w-lg p-10 text-center">
-          <h1 className="font-display text-2xl font-bold">Frame tidak ditemukan</h1>
+          <h1 className="font-display text-2xl font-bold">
+            Frame tidak ditemukan
+          </h1>
           <p className="mt-2 text-sm text-muted">
             Frame ini mungkin sudah dihapus atau tautannya salah.
           </p>
@@ -84,22 +104,30 @@ export function Booth() {
     <>
       <PageHeader
         eyebrow={`${frame.size} · ${frame.photoCount} foto`}
-        title={captured ? 'Cek hasil jepretan.' : `Siap foto dengan ${frame.name}.`}
+        title={
+          captured ? "Cek hasil jepretan." : `Siap foto dengan ${frame.name}.`
+        }
         description={
           captured
-            ? 'Kalau sudah pas, lanjut atur posisi foto di tiap slot lalu unduh.'
-            : 'Gunakan kamera atau unggah foto. Semua diproses di perangkatmu.'
+            ? "Kalau sudah pas, lanjut atur posisi foto di tiap slot lalu unduh."
+            : "Gunakan kamera atau unggah foto. Semua diproses di perangkatmu."
         }
         backTo="/templates"
         backLabel="Katalog template"
       />
 
-      <section className="wrap grid gap-8 py-8 sm:py-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <div>
+      <section
+        className={`wrap grid gap-8 py-8 sm:py-10 ${
+          captured ? "lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]" : ""
+        }`}
+      >
+        <div className={captured ? "" : "mx-auto w-full max-w-5xl"}>
           {captured ? (
             <div className="card p-4 sm:p-5">
               <div className="flex items-center justify-between">
-                <h2 className="font-display text-lg font-bold">Foto terpilih</h2>
+                <h2 className="font-display text-lg font-bold">
+                  Foto terpilih
+                </h2>
                 <button
                   type="button"
                   className="btn-ghost min-h-9 px-3 text-sm"
@@ -122,15 +150,21 @@ export function Booth() {
             </div>
           ) : (
             <>
-              <div className="mb-4 inline-flex rounded-full border border-line bg-paper p-1" role="tablist" aria-label="Sumber foto">
+              <div
+                className="mb-4 inline-flex rounded-full border border-line bg-paper p-1"
+                role="tablist"
+                aria-label="Sumber foto"
+              >
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={mode === 'camera'}
+                  aria-selected={mode === "camera"}
                   className={`inline-flex min-h-9 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors ${
-                    mode === 'camera' ? 'bg-ink text-white' : 'text-ink-soft hover:bg-surface'
+                    mode === "camera"
+                      ? "bg-ink text-white"
+                      : "text-ink-soft hover:bg-surface"
                   }`}
-                  onClick={() => setMode('camera')}
+                  onClick={() => setMode("camera")}
                 >
                   <Camera size={16} aria-hidden="true" />
                   Kamera
@@ -138,77 +172,75 @@ export function Booth() {
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={mode === 'upload'}
+                  aria-selected={mode === "upload"}
                   className={`inline-flex min-h-9 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors ${
-                    mode === 'upload' ? 'bg-ink text-white' : 'text-ink-soft hover:bg-surface'
+                    mode === "upload"
+                      ? "bg-ink text-white"
+                      : "text-ink-soft hover:bg-surface"
                   }`}
-                  onClick={() => setMode('upload')}
+                  onClick={() => setMode("upload")}
                 >
                   <ImagePlus size={16} aria-hidden="true" />
                   Unggah
                 </button>
               </div>
 
-              {mode === 'camera' ? (
+              {mode === "camera" ? (
                 <CameraCapture
                   photoCount={frame.photoCount}
                   onDone={(photos) => setCaptured(photos)}
-                  onUseUpload={() => setMode('upload')}
+                  onUseUpload={() => setMode("upload")}
                 />
               ) : (
-                <UploadCapture photoCount={frame.photoCount} onDone={(photos) => setCaptured(photos)} />
+                <UploadCapture
+                  photoCount={frame.photoCount}
+                  onDone={(photos) => setCaptured(photos)}
+                />
               )}
+
+              <div className="mt-4">{privacyNote}</div>
             </>
           )}
         </div>
 
-        <aside className="space-y-4">
-          <div className="card p-5">
-            <p className="label">Pratinjau strip</p>
-            <div className="mx-auto mt-2 w-full max-w-[220px] overflow-hidden rounded-xl bg-surface p-3">
-              {normalizedPhotos.length > 0 ? (
+        {captured && (
+          <aside className="space-y-4">
+            <div className="card p-5">
+              <p className="label">Pratinjau strip</p>
+              <div className="mx-auto mt-2 w-full max-w-[220px] overflow-hidden rounded-xl bg-surface p-3">
                 <StripCanvas
                   frame={frame}
                   photoUrls={normalizedPhotos}
-                  maxSize={520}
                   alt={`Pratinjau ${frame.name}`}
                 />
-              ) : (
-                <div
-                  className="flex items-center justify-center rounded-lg border border-dashed border-line bg-paper/60 p-4 text-center text-xs text-muted"
-                  style={{ aspectRatio: `${frame.width} / ${frame.height}` }}
-                >
-                  Pratinjau muncul setelah foto diambil.
+              </div>
+              <dl className="mt-4 space-y-1.5 text-sm">
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted">Frame</dt>
+                  <dd className="font-semibold">{frame.name}</dd>
                 </div>
-              )}
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted">Ukuran</dt>
+                  <dd className="font-semibold">{frame.size}</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted">Jumlah foto</dt>
+                  <dd className="font-semibold">{frame.photoCount}</dd>
+                </div>
+              </dl>
             </div>
-            <dl className="mt-4 space-y-1.5 text-sm">
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted">Frame</dt>
-                <dd className="font-semibold">{frame.name}</dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted">Ukuran</dt>
-                <dd className="font-semibold">{frame.size}</dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted">Jumlah foto</dt>
-                <dd className="font-semibold">{frame.photoCount}</dd>
-              </div>
-            </dl>
-          </div>
 
-          {captured && (
-            <button type="button" className="btn-primary w-full" onClick={proceed}>
+            <button
+              type="button"
+              className="btn-primary w-full"
+              onClick={proceed}
+            >
               Atur posisi & unduh
             </button>
-          )}
 
-          <p className="flex items-start gap-2 rounded-xl bg-surface/70 px-4 py-3 text-xs text-muted">
-            <ShieldCheck size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-moss" />
-            Foto hanya ada di perangkatmu. Tidak ada yang diunggah ke server.
-          </p>
-        </aside>
+            {privacyNote}
+          </aside>
+        )}
       </section>
     </>
   );
