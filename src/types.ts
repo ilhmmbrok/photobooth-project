@@ -81,6 +81,13 @@ export interface BoothSession {
   createdAt: number;
 }
 
+export interface LiveCapture {
+  /** Satu klip per foto, urutannya sama dengan foto. */
+  clips: Blob[];
+  /** true jika berasal dari kamera depan (klip perlu dibalik horizontal). */
+  mirrored: boolean;
+}
+
 export const DEFAULT_TRANSFORM: SlotTransform = {
   scale: 1,
   offsetX: 0,

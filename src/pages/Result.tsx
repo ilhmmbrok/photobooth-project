@@ -1,9 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Download, ImagePlus, RotateCcw, ShieldCheck } from 'lucide-react';
+import {
+  ArrowLeft,
+  Download,
+  Film,
+  Image as ImageIcon,
+  ImagePlus,
+  Pause,
+  Play,
+  RotateCcw,
+  ShieldCheck,
+} from 'lucide-react';
 import { DEFAULT_TRANSFORM, type Slot, type SlotTransform } from '../types';
 import { canvasToBlob, composeStrip } from '../lib/canvas';
 import { downloadBlob } from '../lib/image';
+import { exportLiveVideo, startLivePreview } from '../lib/liveStrip';
+import { pickRecorderMime } from '../lib/liveClip';
 import { useBooth } from '../context/boothStore';
 import { useImageElements } from '../hooks/useImageElements';
 import { PageHeader } from '../components/layout/PageHeader';
@@ -14,6 +26,21 @@ function clamp(value: number, min: number, max: number): number {
 
 function safeSlug(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'cekrek';
+}
+
+function defaultFileName(frameName: string): string {
+  return `${safeSlug(frameName)}-${new Date().toISOString().slice(0, 10)}`;
+}
+
+// Buang karakter yang tidak boleh ada di nama file, dan ekstensi kalau pengguna mengetiknya sendiri
+function cleanFileName(value: string): string {
+  return value
+    .replace(/\.(png|webm|mp4)$/i, '')
+    .replace(/[\\/:*?"<>|]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^\.+|\.+$/g, '')
+    .slice(0, 100);
 }
 
 function slotBoxSize(slot: Slot, rotation: number): { w: number; h: number } {
@@ -42,13 +69,19 @@ export function Result() {
   const { pending } = useBooth();
   const frame = pending?.frame ?? null;
   const photos = pending?.photos ?? [];
+  const live = pending?.live ?? null;
 
   const images = useImageElements(photos);
   const [transforms, setTransforms] = useState<Record<string, SlotTransform>>(pending?.transforms ?? {});
   const [selectedId, setSelectedId] = useState<string | null>(frame?.slots[0]?.id ?? null);
   const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [fileName, setFileName] = useState('');
+  const [format, setFormat] = useState<'live' | 'photo'>(live ? 'live' : 'photo');
+  const [livePlaying, setLivePlaying] = useState(true);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const transformsRef = useRef(transforms);
   const dragRef = useRef<{
     slot: Slot;
     startX: number;
@@ -64,9 +97,18 @@ export function Result() {
   const selectedTransform = selectedId ? transforms[selectedId] ?? DEFAULT_TRANSFORM : DEFAULT_TRANSFORM;
 
   const ready = images.length > 0;
+  const defaultName = frame ? defaultFileName(frame.name) : 'cekrek';
+  const liveExt = pickRecorderMime()?.includes('mp4') ? 'mp4' : 'webm';
+  const extension = format === 'live' && live ? liveExt : 'png';
 
   useEffect(() => {
+    transformsRef.current = transforms;
+  }, [transforms]);
+
+  // Pratinjau gambar diam
+  useEffect(() => {
     if (!frame || images.length === 0) return;
+    if (live && livePlaying) return; // canvas sedang dipakai pratinjau live
     const target = canvasRef.current;
     if (!target) return;
     const composed = composeStrip({
@@ -81,7 +123,36 @@ export function Result() {
     if (!ctx) return;
     ctx.clearRect(0, 0, target.width, target.height);
     ctx.drawImage(composed, 0, 0);
-  }, [frame, images, transforms]);
+  }, [frame, images, transforms, live, livePlaying]);
+
+  // Pratinjau live (klip berputar)
+  useEffect(() => {
+    if (!live || !livePlaying || !frame) return;
+    const target = canvasRef.current;
+    if (!target) return;
+
+    let cancelled = false;
+    let stop: (() => void) | null = null;
+
+    startLivePreview({
+      frame,
+      clips: live.clips,
+      mirror: live.mirrored,
+      background: '#f8f2e7',
+      target,
+      getTransforms: () => transformsRef.current,
+    })
+      .then((dispose) => {
+        if (cancelled) dispose();
+        else stop = dispose;
+      })
+      .catch(() => setLivePlaying(false));
+
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, [live, livePlaying, frame]);
 
   const updateSelected = useCallback(
     (patch: Partial<SlotTransform>) => {
@@ -152,11 +223,25 @@ export function Result() {
   const download = async () => {
     if (!frame || images.length === 0) return;
     setDownloading(true);
+    setDownloadError(null);
     try {
-      const composed = composeStrip({ frame, photos: images, transforms });
-      const blob = await canvasToBlob(composed, 'image/png');
-      const stamp = new Date().toISOString().slice(0, 10);
-      downloadBlob(blob, `${safeSlug(frame.name)}-${stamp}.png`);
+      const name = cleanFileName(fileName) || defaultName;
+      if (format === 'live' && live) {
+        const result = await exportLiveVideo({
+          frame,
+          clips: live.clips,
+          transforms,
+          mirror: live.mirrored,
+          background: '#f8f2e7',
+        });
+        downloadBlob(result.blob, `${name}.${result.ext}`);
+      } else {
+        const composed = composeStrip({ frame, photos: images, transforms });
+        const blob = await canvasToBlob(composed, 'image/png');
+        downloadBlob(blob, `${name}.png`);
+      }
+    } catch (err) {
+      setDownloadError(err instanceof Error ? err.message : 'Gagal membuat file.');
     } finally {
       setDownloading(false);
     }
@@ -320,6 +405,64 @@ export function Result() {
             )}
           </div>
 
+          {live && (
+            <div className="card p-5">
+              <p className="label">Format unduhan</p>
+              <div className="grid grid-cols-2 gap-2">
+                {(['live', 'photo'] as const).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={format === value}
+                    onClick={() => setFormat(value)}
+                    className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors ${
+                      format === value
+                        ? 'border-accent-strong bg-accent-strong text-white'
+                        : 'border-line bg-paper hover:bg-surface'
+                    }`}
+                  >
+                    {value === 'live' ? (
+                      <Film size={16} aria-hidden="true" />
+                    ) : (
+                      <ImageIcon size={16} aria-hidden="true" />
+                    )}
+                    {value === 'live' ? 'Live' : 'Foto'}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                className="btn-secondary mt-3 w-full"
+                onClick={() => setLivePlaying((value) => !value)}
+              >
+                {livePlaying ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+                {livePlaying ? 'Jeda pratinjau' : 'Putar pratinjau live'}
+              </button>
+            </div>
+          )}
+
+          <div className="card p-5">
+            <label htmlFor="file-name" className="label">
+              Nama file
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                id="file-name"
+                type="text"
+                className="field"
+                value={fileName}
+                placeholder={defaultName}
+                maxLength={100}
+                autoComplete="off"
+                onChange={(event) => setFileName(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && ready && !downloading) void download();
+                }}
+              />
+              <span className="shrink-0 text-sm font-semibold text-muted">.{extension}</span>
+            </div>
+          </div>
+
           <button
             type="button"
             className="btn-primary w-full"
@@ -327,8 +470,19 @@ export function Result() {
             disabled={downloading || !ready}
           >
             <Download size={18} aria-hidden="true" />
-            {downloading ? 'Menyiapkan…' : 'Unduh PNG'}
+            {downloading
+              ? format === 'live'
+                ? 'Merekam video…'
+                : 'Menyiapkan…'
+              : format === 'live' && live
+                ? 'Unduh Live'
+                : 'Unduh PNG'}
           </button>
+          {downloadError && (
+            <p role="alert" className="text-sm font-semibold text-accent-strong">
+              {downloadError}
+            </p>
+          )}
 
           <div className="grid grid-cols-2 gap-2">
             <button type="button" className="btn-secondary" onClick={() => navigate(`/booth/${frame.id}`)}>

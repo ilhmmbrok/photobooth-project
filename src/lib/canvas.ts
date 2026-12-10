@@ -1,5 +1,7 @@
-import { DEFAULT_TRANSFORM } from '../types';
-import type { FrameMeta, Slot, SlotTransform } from '../types';
+import { DEFAULT_TRANSFORM } from "../types";
+import type { FrameMeta, Slot, SlotTransform } from "../types";
+
+export type MediaSource = HTMLImageElement | HTMLVideoElement;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -27,13 +29,25 @@ function roundedRectPath(
   ctx.closePath();
 }
 
+function sourceSize(source: MediaSource): { w: number; h: number } {
+  if (source instanceof HTMLVideoElement)
+    return { w: source.videoWidth, h: source.videoHeight };
+  return {
+    w: source.naturalWidth || source.width,
+    h: source.naturalHeight || source.height,
+  };
+}
+
 function drawPhotoInSlot(
   ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
+  img: MediaSource,
   slot: Slot,
   transform: SlotTransform | undefined,
+  mirror = false,
 ): void {
   const t = transform ?? DEFAULT_TRANSFORM;
+  const { w: imgW, h: imgH } = sourceSize(img);
+  if (!imgW || !imgH) return; // video belum punya frame
   const radius = Math.min(48, Math.min(slot.w, slot.h) * 0.06);
 
   ctx.save();
@@ -44,8 +58,6 @@ function drawPhotoInSlot(
 
   const boxW = slot.rotation === 90 ? slot.h : slot.w;
   const boxH = slot.rotation === 90 ? slot.w : slot.h;
-  const imgW = img.naturalWidth || img.width;
-  const imgH = img.naturalHeight || img.height;
   const cover = Math.max(boxW / imgW, boxH / imgH);
   const userScale = Number.isFinite(t.scale) ? Math.max(1, t.scale) : 1;
   const scale = cover * userScale;
@@ -53,40 +65,61 @@ function drawPhotoInSlot(
   const dh = imgH * scale;
   const overflowX = Math.max(0, (dw - boxW) / 2);
   const overflowY = Math.max(0, (dh - boxH) / 2);
-  const dx = -dw / 2 + clamp(t.offsetX ?? 0, -1, 1) * overflowX;
+  // Saat dibalik, arah geser horizontal ikut dibalik agar sama dengan foto diam
+  const side = mirror ? -1 : 1;
+  const dx = -dw / 2 + side * clamp(t.offsetX ?? 0, -1, 1) * overflowX;
   const dy = -dh / 2 + clamp(t.offsetY ?? 0, -1, 1) * overflowY;
 
+  if (mirror) ctx.scale(-1, 1);
   ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
+  ctx.imageSmoothingQuality = "high";
   ctx.drawImage(img, dx, dy, dw, dh);
   ctx.restore();
 }
 
 export interface ComposeInput {
   frame: FrameMeta;
-  photos: Array<HTMLImageElement | null | undefined>;
+  photos: Array<MediaSource | null | undefined>;
   transforms?: Record<string, SlotTransform>;
   /** Batas dimensi terbesar untuk pratinjau. Default: resolusi asli frame. */
   maxSize?: number;
   /** Warna latar opsional (mis. untuk pratinjau di halaman). */
   background?: string;
+  /** Balik horizontal semua sumber (klip kamera depan). */
+  mirror?: boolean;
+  /** Gambar ke canvas yang sudah ada, bukan membuat canvas baru (untuk animasi). */
+  target?: HTMLCanvasElement;
 }
 
-export function composeStrip({ frame, photos, transforms, maxSize, background }: ComposeInput): HTMLCanvasElement {
+export function composeStrip({
+  frame,
+  photos,
+  transforms,
+  maxSize,
+  background,
+  mirror,
+  target,
+}: ComposeInput): HTMLCanvasElement {
   const longest = Math.max(frame.width, frame.height);
   const scale = maxSize ? Math.min(1, maxSize / longest) : 1;
 
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(frame.width * scale));
-  canvas.height = Math.max(1, Math.round(frame.height * scale));
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Canvas 2D tidak tersedia.');
+  const canvas = target ?? document.createElement("canvas");
+  const width = Math.max(1, Math.round(frame.width * scale));
+  const height = Math.max(1, Math.round(frame.height * scale));
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
 
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas 2D tidak tersedia.");
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, width, height);
   ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
+  ctx.imageSmoothingQuality = "high";
+
   if (background) {
     ctx.fillStyle = background;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, width, height);
   }
 
   ctx.scale(scale, scale);
@@ -94,7 +127,7 @@ export function composeStrip({ frame, photos, transforms, maxSize, background }:
   const drawPhotos = () => {
     for (const slot of frame.slots) {
       const img = photos[slot.photoIndex] ?? photos[0];
-      if (img) drawPhotoInSlot(ctx, img, slot, transforms?.[slot.id]);
+      if (img) drawPhotoInSlot(ctx, img, slot, transforms?.[slot.id], mirror);
     }
   };
 
@@ -111,12 +144,16 @@ export function composeStrip({ frame, photos, transforms, maxSize, background }:
   return canvas;
 }
 
-export function canvasToBlob(canvas: HTMLCanvasElement, type = 'image/png', quality?: number): Promise<Blob> {
+export function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  type = "image/png",
+  quality?: number,
+): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => {
         if (blob) resolve(blob);
-        else reject(new Error('Gagal membuat gambar.'));
+        else reject(new Error("Gagal membuat gambar."));
       },
       type,
       quality,

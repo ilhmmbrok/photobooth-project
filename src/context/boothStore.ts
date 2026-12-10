@@ -1,10 +1,11 @@
 import { createContext, useContext } from 'react';
-import type { FrameMeta, SlotTransform } from '../types';
+import type { FrameMeta, LiveCapture, SlotTransform } from '../types';
 
 export interface PendingResult {
   frame: FrameMeta;
   photos: string[];
   transforms: Record<string, SlotTransform>;
+  live?: LiveCapture;
 }
 
 export interface BoothContextValue {
